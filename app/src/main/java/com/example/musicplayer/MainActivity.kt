@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.view.View
 import android.view.ViewGroup
@@ -27,22 +28,19 @@ class MainActivity : AppCompatActivity() {
     private lateinit var playBtn: Button
 
     private val prefs by lazy { getSharedPreferences("playlists", MODE_PRIVATE) }
+    private val settings by lazy { getSharedPreferences("settings", MODE_PRIVATE) }
 
-    private val picker = registerForActivityResult(
-        ActivityResultContracts.OpenMultipleDocuments()
-    ) { list: List<Uri> ->
-        if (list.isEmpty()) return@registerForActivityResult
-        val firstNew = uris.size
-        for (u in list) {
-            try {
-                contentResolver.takePersistableUriPermission(
-                    u, Intent.FLAG_GRANT_READ_URI_PERMISSION
-                )
-            } catch (e: Exception) { }
-            uris.add(u)
-            names.add(getName(u))
-        }
-        if (index == -1) play(firstNew) else refresh()
+    private val folderPicker = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { tree: Uri? ->
+        if (tree == null) return@registerForActivityResult
+        try {
+            contentResolver.takePersistableUriPermission(
+                tree, Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        } catch (e: Exception) { }
+        settings.edit().putString("folder", tree.toString()).apply()
+        loadFolder(tree)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -62,9 +60,9 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, 16, 0, 16)
         }
 
-        val openBtn = Button(this).apply {
-            text = "Open"
-            setOnClickListener { picker.launch(arrayOf("audio/*")) }
+        val folderBtn = Button(this).apply {
+            text = "Folder"
+            setOnClickListener { folderPicker.launch(null) }
         }
         val saveBtn = Button(this).apply {
             text = "Save list"
@@ -91,7 +89,7 @@ class MainActivity : AppCompatActivity() {
         val w = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
 
         val topRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        topRow.addView(openBtn, w)
+        topRow.addView(folderBtn, w)
         topRow.addView(saveBtn, w)
         topRow.addView(listsBtn, w)
 
@@ -120,6 +118,59 @@ class MainActivity : AppCompatActivity() {
         root.addView(listView, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
+
+        // Auto-load the saved folder on start
+        val saved = settings.getString("folder", null)
+        if (saved != null) loadFolder(Uri.parse(saved))
+    }
+
+    private fun loadFolder(tree: Uri) {
+        player?.release()
+        player = null
+        uris.clear()
+        names.clear()
+        index = -1
+        playBtn.text = "Play"
+
+        val found = ArrayList<Pair<String, Uri>>()
+        try {
+            val children = DocumentsContract.buildChildDocumentsUriUsingTree(
+                tree, DocumentsContract.getTreeDocumentId(tree)
+            )
+            contentResolver.query(
+                children,
+                arrayOf(
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE
+                ),
+                null, null, null
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val id = c.getString(0)
+                    val name = c.getString(1) ?: continue
+                    val mime = c.getString(2) ?: ""
+                    val ext = name.substringAfterLast('.', "").lowercase()
+                    if (mime.startsWith("audio/") ||
+                        ext in listOf("mp3", "m4a", "wav", "ogg", "flac", "aac", "opus")
+                    ) {
+                        found.add(Pair(name, DocumentsContract.buildDocumentUriUsingTree(tree, id)))
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Toast.makeText(this, "Cannot read folder", Toast.LENGTH_SHORT).show()
+        }
+
+        found.sortBy { it.first.lowercase() }
+        for (p in found) {
+            names.add(p.first)
+            uris.add(p.second)
+        }
+        if (found.isEmpty()) {
+            Toast.makeText(this, "No songs found in folder", Toast.LENGTH_SHORT).show()
+        }
+        refresh()
     }
 
     private fun play(i: Int) {
@@ -145,7 +196,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun togglePlay() {
-        val p = player ?: return
+        val p = player
+        if (p == null) {
+            if (uris.isNotEmpty()) play(0)
+            return
+        }
         if (p.isPlaying) {
             p.pause()
             playBtn.text = "Play"
