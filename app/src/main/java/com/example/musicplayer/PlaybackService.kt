@@ -6,9 +6,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
 import android.media.AudioManager
 import android.media.MediaMetadata
+import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
@@ -19,8 +22,53 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.util.LruCache
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import java.util.concurrent.Executors
+
+object Art {
+    private val cache = LruCache<String, Bitmap>(40)
+    private val none = HashSet<String>()
+    private val exec = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+
+    fun get(uri: String): Bitmap? = cache.get(uri)
+    fun has(uri: String): Boolean = none.contains(uri)
+
+    fun load(ctx: Context, uri: String, done: (Bitmap?) -> Unit) {
+        val c = cache.get(uri)
+        if (c != null) { done(c); return }
+        if (none.contains(uri)) { done(null); return }
+        val app = ctx.applicationContext
+        exec.execute {
+            var bmp: Bitmap? = null
+            try {
+                val r = MediaMetadataRetriever()
+                try {
+                    r.setDataSource(app, Uri.parse(uri))
+                    val b = r.embeddedPicture
+                    if (b != null) {
+                        val o = BitmapFactory.Options()
+                        o.inJustDecodeBounds = true
+                        BitmapFactory.decodeByteArray(b, 0, b.size, o)
+                        var s = 1
+                        while (o.outWidth / s > 600) s *= 2
+                        val o2 = BitmapFactory.Options()
+                        o2.inSampleSize = s
+                        bmp = BitmapFactory.decodeByteArray(b, 0, b.size, o2)
+                    }
+                } finally {
+                    r.release()
+                }
+            } catch (e: Exception) { }
+            main.post {
+                if (bmp != null) cache.put(uri, bmp) else none.add(uri)
+                done(bmp)
+            }
+        }
+    }
+}
 
 class PlaybackService : Service() {
 
@@ -35,6 +83,8 @@ class PlaybackService : Service() {
     private lateinit var session: MediaSession
     private val handler = Handler(Looper.getMainLooper())
     private val sleepRunnable = Runnable { pause() }
+    private var artUri: String? = null
+    private var artBmp: Bitmap? = null
 
     val uris = ArrayList<Uri>()
     val names = ArrayList<String>()
@@ -47,6 +97,7 @@ class PlaybackService : Service() {
     val isPlaying: Boolean get() = player?.isPlaying == true
     val duration: Int get() = try { player?.duration ?: 0 } catch (e: Exception) { 0 }
     val position: Int get() = try { player?.currentPosition ?: 0 } catch (e: Exception) { 0 }
+    val sessionId: Int get() = try { player?.audioSessionId ?: 0 } catch (e: Exception) { 0 }
 
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
         if (change == AudioManager.AUDIOFOCUS_LOSS ||
@@ -194,12 +245,30 @@ class PlaybackService : Service() {
         player = null
     }
 
+    private fun curUri(): String? =
+        if (index >= 0 && index < uris.size) uris[index].toString() else null
+
+    private fun loadArt() {
+        val u = curUri() ?: return
+        if (u == artUri) return
+        artUri = u
+        artBmp = null
+        Art.load(this, u) { b ->
+            if (u == curUri() && b != null) {
+                artBmp = b
+                update()
+            }
+        }
+    }
+
     private fun update() {
         val playing = isPlaying
         val title = if (index >= 0 && index < names.size) names[index] else "No song selected"
-        session.setMetadata(
-            MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, title).build()
-        )
+        val art = if (artUri == curUri()) artBmp else null
+
+        val mb = MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, title)
+        if (art != null) mb.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art)
+        session.setMetadata(mb.build())
         session.setPlaybackState(
             PlaybackState.Builder()
                 .setActions(
@@ -213,11 +282,12 @@ class PlaybackService : Service() {
                 )
                 .build()
         )
-        if (player != null) showNotification(title, playing)
+        if (player != null) showNotification(title, playing, art)
         onChange?.invoke()
+        loadArt()
     }
 
-    private fun showNotification(title: String, playing: Boolean) {
+    private fun showNotification(title: String, playing: Boolean, art: Bitmap?) {
         val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, channelId)
         else Notification.Builder(this)
         val open = PendingIntent.getActivity(
@@ -243,6 +313,7 @@ class PlaybackService : Service() {
                     .setMediaSession(session.sessionToken)
                     .setShowActionsInCompactView(0, 1, 2)
             )
+        if (art != null) b.setLargeIcon(art)
         val n = b.build()
         val nm = getSystemService(NotificationManager::class.java)
         if (playing) {
