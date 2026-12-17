@@ -18,7 +18,6 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.media.audiofx.Visualizer
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -42,6 +41,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -49,118 +49,256 @@ private class Song(val name: String, val uri: String, val modified: Long)
 
 private class Row(val kind: Int, val title: String, val sub: String = "", val uri: String = "")
 
-private class Thumb(val box: FrameLayout, val text: TextView, val img: ImageView) {
+// Thin line icons drawn in code (24 x 24 grid)
+private class Ico(ctx: Context, t: Int) : View(ctx) {
+    companion object {
+        const val HEART = 0
+        const val PLAY = 1
+        const val PAUSE = 2
+        const val PREV = 3
+        const val NEXT = 4
+        const val SHUFFLE = 5
+        const val REPEAT = 6
+        const val DOWN = 7
+        const val PLUS = 8
+        const val MORE = 9
+        const val NOTE = 10
+        const val LIST = 11
+        const val BACK = 12
+    }
+
+    var type = t
+        set(v) {
+            field = v
+            invalidate()
+        }
+    var color = Color.BLACK
+        set(v) {
+            field = v
+            invalidate()
+        }
+    var filled = false
+        set(v) {
+            field = v
+            invalidate()
+        }
+    var dot = false
+        set(v) {
+            field = v
+            invalidate()
+        }
+    var one = false
+        set(v) {
+            field = v
+            invalidate()
+        }
+    var sw = 1.6f
+
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val path = Path()
+
+    private fun stroke() {
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = sw
+    }
+
+    private fun solid() {
+        p.style = Paint.Style.FILL_AND_STROKE
+        p.strokeWidth = 1.4f
+    }
+
+    override fun onDraw(c: Canvas) {
+        val w = width - paddingLeft - paddingRight
+        val h = height - paddingTop - paddingBottom
+        val s = minOf(w, h) / 24f
+        if (s <= 0f) return
+        c.save()
+        c.translate(paddingLeft + (w - 24f * s) / 2f, paddingTop + (h - 24f * s) / 2f)
+        c.scale(s, s)
+        p.color = color
+        p.strokeCap = Paint.Cap.ROUND
+        p.strokeJoin = Paint.Join.ROUND
+        path.reset()
+        when (type) {
+            HEART -> {
+                path.moveTo(12f, 21f)
+                path.cubicTo(4f, 15.5f, 2f, 12f, 2f, 8.5f)
+                path.cubicTo(2f, 5.5f, 4.3f, 3.5f, 6.8f, 3.5f)
+                path.cubicTo(9f, 3.5f, 11f, 4.8f, 12f, 7f)
+                path.cubicTo(13f, 4.8f, 15f, 3.5f, 17.2f, 3.5f)
+                path.cubicTo(19.7f, 3.5f, 22f, 5.5f, 22f, 8.5f)
+                path.cubicTo(22f, 12f, 20f, 15.5f, 12f, 21f)
+                path.close()
+                if (filled) solid() else stroke()
+                c.drawPath(path, p)
+            }
+            PLAY -> {
+                path.moveTo(8f, 5f)
+                path.lineTo(19f, 12f)
+                path.lineTo(8f, 19f)
+                path.close()
+                solid()
+                c.drawPath(path, p)
+            }
+            PAUSE -> {
+                p.style = Paint.Style.FILL
+                c.drawRoundRect(6f, 5f, 10f, 19f, 1.5f, 1.5f, p)
+                c.drawRoundRect(14f, 5f, 18f, 19f, 1.5f, 1.5f, p)
+            }
+            PREV -> {
+                p.style = Paint.Style.FILL
+                c.drawRoundRect(5f, 5f, 7.4f, 19f, 1f, 1f, p)
+                path.moveTo(19f, 5f)
+                path.lineTo(9f, 12f)
+                path.lineTo(19f, 19f)
+                path.close()
+                solid()
+                c.drawPath(path, p)
+            }
+            NEXT -> {
+                p.style = Paint.Style.FILL
+                c.drawRoundRect(16.6f, 5f, 19f, 19f, 1f, 1f, p)
+                path.moveTo(5f, 5f)
+                path.lineTo(15f, 12f)
+                path.lineTo(5f, 19f)
+                path.close()
+                solid()
+                c.drawPath(path, p)
+            }
+            SHUFFLE -> {
+                path.moveTo(3f, 17f)
+                path.lineTo(7f, 17f)
+                path.cubicTo(11f, 17f, 12f, 7f, 16f, 7f)
+                path.lineTo(20f, 7f)
+                path.moveTo(3f, 7f)
+                path.lineTo(7f, 7f)
+                path.cubicTo(11f, 7f, 12f, 17f, 16f, 17f)
+                path.lineTo(20f, 17f)
+                path.moveTo(17f, 4f)
+                path.lineTo(20f, 7f)
+                path.lineTo(17f, 10f)
+                path.moveTo(17f, 14f)
+                path.lineTo(20f, 17f)
+                path.lineTo(17f, 20f)
+                stroke()
+                c.drawPath(path, p)
+            }
+            REPEAT -> {
+                path.moveTo(4f, 12f)
+                path.lineTo(4f, 10f)
+                path.quadTo(4f, 6f, 8f, 6f)
+                path.lineTo(20f, 6f)
+                path.moveTo(17f, 3f)
+                path.lineTo(20f, 6f)
+                path.lineTo(17f, 9f)
+                path.moveTo(20f, 12f)
+                path.lineTo(20f, 14f)
+                path.quadTo(20f, 18f, 16f, 18f)
+                path.lineTo(4f, 18f)
+                path.moveTo(7f, 15f)
+                path.lineTo(4f, 18f)
+                path.lineTo(7f, 21f)
+                if (one) {
+                    path.moveTo(11f, 10.5f)
+                    path.lineTo(12.5f, 9.5f)
+                    path.lineTo(12.5f, 14.5f)
+                }
+                stroke()
+                c.drawPath(path, p)
+            }
+            DOWN -> {
+                path.moveTo(6f, 9f)
+                path.lineTo(12f, 15f)
+                path.lineTo(18f, 9f)
+                stroke()
+                c.drawPath(path, p)
+            }
+            BACK -> {
+                path.moveTo(15f, 5f)
+                path.lineTo(8f, 12f)
+                path.lineTo(15f, 19f)
+                stroke()
+                c.drawPath(path, p)
+            }
+            PLUS -> {
+                path.moveTo(12f, 5f)
+                path.lineTo(12f, 19f)
+                path.moveTo(5f, 12f)
+                path.lineTo(19f, 12f)
+                stroke()
+                c.drawPath(path, p)
+            }
+            MORE -> {
+                p.style = Paint.Style.FILL
+                c.drawCircle(12f, 5f, 1.7f, p)
+                c.drawCircle(12f, 12f, 1.7f, p)
+                c.drawCircle(12f, 19f, 1.7f, p)
+            }
+            NOTE -> {
+                path.moveTo(9f, 18f)
+                path.lineTo(9f, 5f)
+                path.lineTo(19f, 3f)
+                path.lineTo(19f, 16f)
+                stroke()
+                c.drawPath(path, p)
+                c.drawCircle(6.5f, 18f, 2.5f, p)
+                c.drawCircle(16.5f, 16f, 2.5f, p)
+            }
+            LIST -> {
+                path.moveTo(4f, 7f)
+                path.lineTo(15f, 7f)
+                path.moveTo(4f, 12f)
+                path.lineTo(15f, 12f)
+                path.moveTo(4f, 17f)
+                path.lineTo(10f, 17f)
+                path.moveTo(19.7f, 17f)
+                path.lineTo(19.7f, 8f)
+                stroke()
+                c.drawPath(path, p)
+                c.drawCircle(17.5f, 17f, 2.2f, p)
+            }
+            else -> { }
+        }
+        if (dot) {
+            p.style = Paint.Style.FILL
+            c.drawCircle(12f, 22.7f, 0.95f, p)
+        }
+        c.restore()
+    }
+}
+
+private class Thumb(val box: FrameLayout, val icon: Ico, val img: ImageView) {
     fun show(b: Bitmap?) {
         if (b != null) {
             img.setImageBitmap(b)
             img.visibility = View.VISIBLE
-            text.visibility = View.GONE
+            icon.visibility = View.GONE
         } else {
             img.setImageDrawable(null)
             img.visibility = View.GONE
-            text.visibility = View.VISIBLE
+            icon.visibility = View.VISIBLE
         }
     }
 }
 
 private class H(
     val thumb: Thumb, val col: LinearLayout, val title: TextView, val sub: TextView,
-    val heart: TextView, val more: TextView
+    val heart: Ico, val more: Ico
 ) {
     var animPos = -1
     var boundUri: String? = null
 }
 
-private class VizView(ctx: Context) : View(ctx) {
-    private val n = 48
-    private val vals = FloatArray(n)
-    private val d = ctx.resources.displayMetrics.density
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val base = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val path = Path()
-
-    var mode = 0
-        set(v) {
-            field = v
-            invalidate()
-        }
-
-    init {
-        paint.color = Color.parseColor("#EDE6DA")
-        paint.style = Paint.Style.STROKE
-        paint.strokeCap = Paint.Cap.ROUND
-        paint.strokeJoin = Paint.Join.ROUND
-        base.color = Color.parseColor("#4A453F")
-        base.strokeWidth = d
-    }
-
-    fun feed(fft: ByteArray) {
-        val half = fft.size / 2 - 1
-        val maxK = minOf(96, half)
-        val per = maxOf(1, maxK / n)
-        for (i in 0 until n) {
-            var sum = 0f
-            var cnt = 0
-            for (j in 0 until per) {
-                val k = 1 + i * per + j
-                if (k > half) break
-                val re = fft[2 * k].toFloat()
-                val im = fft[2 * k + 1].toFloat()
-                sum += Math.sqrt((re * re + im * im).toDouble()).toFloat()
-                cnt++
-            }
-            val m = if (cnt > 0) sum / cnt else 0f
-            val v = minOf(1f, Math.sqrt((m / 90f).toDouble()).toFloat())
-            vals[i] = maxOf(v, vals[i] * 0.85f)
-        }
-        postInvalidate()
-    }
-
-    override fun onDraw(c: Canvas) {
-        val w = width.toFloat()
-        val h = height.toFloat()
-        c.drawLine(0f, h - d, w, h - d, base)
-        if (mode == 0) {
-            paint.strokeWidth = 1.6f * d
-            paint.alpha = 190
-            for (i in 0 until n) {
-                val x = (i + 0.5f) * w / n
-                val bh = maxOf(2f * d, vals[i] * (h - 4f * d))
-                c.drawLine(x, h - d, x, h - d - bh, paint)
-            }
-        } else if (mode == 1) {
-            paint.strokeWidth = 1.5f * d
-            paint.alpha = 230
-            path.reset()
-            val step = w / (n - 1)
-            var lastY = 0f
-            for (i in 0 until n) {
-                val x = i * step
-                val y = h - d - maxOf(d, vals[i] * (h - 6f * d))
-                if (i == 0) {
-                    path.moveTo(x, y)
-                } else {
-                    val px = (i - 1) * step
-                    path.quadTo(px, lastY, (px + x) / 2f, (lastY + y) / 2f)
-                }
-                lastY = y
-            }
-            path.lineTo(w, lastY)
-            c.drawPath(path, paint)
-        }
-    }
-}
-
 class MainActivity : AppCompatActivity() {
 
-    private val ACCENT = Color.parseColor("#C9A96E")
-    private val BG = Color.parseColor("#141210")
-    private val SURFACE = Color.parseColor("#1F1C19")
-    private val IVORY = Color.parseColor("#EDE6DA")
-    private val MUTED = Color.parseColor("#8F877C")
-    private val DIM = Color.parseColor("#4A453F")
-    private val DEFAULT_TINT = Color.parseColor("#2A231D")
-    private val LIGHT: Typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+    private var light = true
+    private var BG = Color.parseColor("#F4F1EC")
+    private var SURFACE = Color.parseColor("#E9E5DE")
+    private var TEXT = Color.parseColor("#111111")
+    private var MUTED = Color.parseColor("#8B867E")
+    private var LINE = Color.parseColor("#D6D1C8")
+
+    private val LIGHT_FONT: Typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
     private val MEDIUM: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     private val REGULAR: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
 
@@ -197,15 +335,14 @@ class MainActivity : AppCompatActivity() {
     private var lastPlaying: Boolean? = null
     private var npOpen = false
     private var shownUri: String? = null
-    private var ambient = DEFAULT_TINT
+    private var ambient = BG
     private var ambAnim: ValueAnimator? = null
-    private var viz: Visualizer? = null
-    private var vizSession = -1
 
     private lateinit var rootFrame: FrameLayout
     private lateinit var root: LinearLayout
     private lateinit var np: LinearLayout
     private lateinit var libTitle: TextView
+    private lateinit var backIco: Ico
     private lateinit var searchBox: EditText
     private lateinit var emptyText: TextView
     private lateinit var listFrame: FrameLayout
@@ -215,21 +352,22 @@ class MainActivity : AppCompatActivity() {
     private lateinit var miniThumb: Thumb
     private lateinit var miniTitle: TextView
     private lateinit var miniSub: TextView
-    private lateinit var miniPlay: ImageButton
+    private lateinit var miniPlayBtn: FrameLayout
+    private lateinit var miniPlayIco: Ico
     private lateinit var miniProgress: ProgressBar
 
     // now playing
     private lateinit var npThumb: Thumb
     private lateinit var npTitle: TextView
     private lateinit var npSub: TextView
-    private lateinit var npHeart: TextView
-    private lateinit var vizView: VizView
+    private lateinit var npHeart: Ico
     private lateinit var npSeek: SeekBar
     private lateinit var npNow: TextView
     private lateinit var npTotal: TextView
-    private lateinit var npPlay: ImageButton
-    private lateinit var npShuffle: TextView
-    private lateinit var npRepeat: TextView
+    private lateinit var npPlayBtn: FrameLayout
+    private lateinit var npPlayIco: Ico
+    private lateinit var npShuffle: Ico
+    private lateinit var npRepeat: Ico
 
     private val store by lazy { getSharedPreferences("lib", MODE_PRIVATE) }
     private val settings by lazy { getSharedPreferences("settings", MODE_PRIVATE) }
@@ -248,6 +386,30 @@ class MainActivity : AppCompatActivity() {
     private fun updateBack() {
         backCb.isEnabled = npOpen || (tab == T_LISTS && openList != null)
     }
+
+    private fun applyTheme() {
+        light = settings.getBoolean("light", true)
+        if (light) {
+            BG = Color.parseColor("#F4F1EC")
+            SURFACE = Color.parseColor("#E9E5DE")
+            TEXT = Color.parseColor("#111111")
+            MUTED = Color.parseColor("#8B867E")
+            LINE = Color.parseColor("#D6D1C8")
+        } else {
+            BG = Color.parseColor("#0C0C0C")
+            SURFACE = Color.parseColor("#1A1A1A")
+            TEXT = Color.parseColor("#F2F2F2")
+            MUTED = Color.parseColor("#8A8A8A")
+            LINE = Color.parseColor("#333333")
+        }
+        ambient = BG
+    }
+
+    private fun dlg(): AlertDialog.Builder = AlertDialog.Builder(
+        this,
+        if (light) androidx.appcompat.R.style.Theme_AppCompat_Light_Dialog_Alert
+        else androidx.appcompat.R.style.Theme_AppCompat_Dialog_Alert
+    )
 
     private fun dp(x: Int) = (x * resources.displayMetrics.density).toInt()
 
@@ -274,7 +436,7 @@ class MainActivity : AppCompatActivity() {
     private fun pressable(v: View) {
         v.setOnTouchListener { view, e ->
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> scaleTo(view, 0.97f)
+                MotionEvent.ACTION_DOWN -> scaleTo(view, 0.94f)
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> scaleTo(view, 1f)
             }
             false
@@ -282,8 +444,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun pop(v: View) {
-        v.animate().scaleX(1.12f).scaleY(1.12f).setDuration(120).withEndAction {
-            v.animate().scaleX(1f).scaleY(1f).setDuration(220)
+        v.animate().scaleX(1.15f).scaleY(1.15f).setDuration(110).withEndAction {
+            v.animate().scaleX(1f).scaleY(1f).setDuration(200)
                 .setInterpolator(DecelerateInterpolator()).start()
         }.start()
     }
@@ -308,7 +470,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun tintFrom(b: Bitmap?): Int {
-        if (b == null) return DEFAULT_TINT
+        if (b == null) return BG
         val s = Bitmap.createScaledBitmap(b, 16, 16, true)
         var r = 0L
         var g = 0L
@@ -324,8 +486,13 @@ class MainActivity : AppCompatActivity() {
         val avg = Color.rgb((r / 256).toInt(), (g / 256).toInt(), (bl / 256).toInt())
         val hsv = FloatArray(3)
         Color.colorToHSV(avg, hsv)
-        hsv[1] = (hsv[1] * 0.7f).coerceIn(0f, 0.55f)
-        hsv[2] = hsv[2].coerceIn(0.16f, 0.30f)
+        if (light) {
+            hsv[1] = (hsv[1] * 0.35f).coerceIn(0f, 0.22f)
+            hsv[2] = 0.94f
+        } else {
+            hsv[1] = (hsv[1] * 0.5f).coerceIn(0f, 0.4f)
+            hsv[2] = hsv[2].coerceIn(0.10f, 0.20f)
+        }
         return Color.HSVToColor(hsv)
     }
 
@@ -334,10 +501,6 @@ class MainActivity : AppCompatActivity() {
     private val notifPerm = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { }
-
-    private val vizPerm = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { ok -> if (ok) startViz() else vizView.visibility = View.GONE }
 
     private val folderPicker = registerForActivityResult(
         ActivityResultContracts.OpenDocumentTree()
@@ -384,45 +547,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // ---------- visualizer ----------
-
-    private fun startViz() {
-        stopViz()
-        if (!npOpen) return
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            vizView.visibility = View.GONE
-            return
-        }
-        val sid = svc?.sessionId ?: 0
-        if (sid == 0) return
-        try {
-            val v = Visualizer(sid)
-            v.captureSize = minOf(1024, Visualizer.getCaptureSizeRange()[1])
-            v.setDataCaptureListener(object : Visualizer.OnDataCaptureListener {
-                override fun onWaveFormDataCapture(vis: Visualizer?, w: ByteArray?, rate: Int) {}
-                override fun onFftDataCapture(vis: Visualizer?, f: ByteArray?, rate: Int) {
-                    if (f != null) vizView.feed(f)
-                }
-            }, Visualizer.getMaxCaptureRate() / 2, false, true)
-            v.enabled = true
-            viz = v
-            vizSession = sid
-            vizView.visibility = View.VISIBLE
-        } catch (e: Exception) {
-            viz = null
-            vizView.visibility = View.GONE
-        }
-    }
-
-    private fun stopViz() {
-        try {
-            viz?.enabled = false
-            viz?.release()
-        } catch (e: Exception) { }
-        viz = null
-        vizSession = -1
-    }
-
     // ---------- list adapter ----------
 
     private val adapter: BaseAdapter = object : BaseAdapter() {
@@ -446,7 +570,7 @@ class MainActivity : AppCompatActivity() {
 
             when (row.kind) {
                 K_HEADER -> {
-                    v.setPadding(0, dp(22), 0, dp(6))
+                    v.setPadding(0, dp(24), 0, dp(6))
                     h.boundUri = null
                     h.thumb.box.visibility = View.GONE
                     h.title.text = row.title.uppercase()
@@ -460,10 +584,11 @@ class MainActivity : AppCompatActivity() {
                 }
                 K_SONG -> {
                     val isCur = row.uri == cur
+                    val liked = favs.contains(row.uri)
                     h.boundUri = row.uri
-                    h.thumb.box.background = rounded(SURFACE, 8)
-                    h.thumb.text.text = "♪"
-                    h.thumb.text.setTextColor(if (isCur) ACCENT else MUTED)
+                    h.thumb.box.background = rounded(SURFACE, 10)
+                    h.thumb.icon.type = Ico.NOTE
+                    h.thumb.icon.color = if (isCur) TEXT else MUTED
                     val cached = Art.get(row.uri)
                     h.thumb.show(cached)
                     if (cached == null && !Art.has(row.uri)) {
@@ -472,21 +597,24 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                     h.title.text = row.title
-                    h.title.setTextColor(if (isCur) ACCENT else IVORY)
+                    h.title.setTextColor(TEXT)
                     h.title.typeface = if (isCur) MEDIUM else REGULAR
                     val showSub = isCur || row.sub.isNotEmpty()
                     h.sub.visibility = if (showSub) View.VISIBLE else View.GONE
                     h.sub.text = if (isCur) {
-                        if (svc?.isPlaying == true) "Now playing" else "Paused"
+                        if (svc?.isPlaying == true) "Playing" else "Paused"
                     } else row.sub
                     h.heart.visibility = View.VISIBLE
-                    h.heart.setTextColor(if (favs.contains(row.uri)) ACCENT else DIM)
+                    h.heart.filled = liked
+                    h.heart.color = if (liked) TEXT else MUTED
                     h.more.visibility = View.VISIBLE
+                    h.more.color = MUTED
                     h.heart.setOnClickListener {
                         val now = !favs.contains(row.uri)
                         if (now) favs.add(row.uri) else favs.remove(row.uri)
                         saveFavs()
-                        h.heart.setTextColor(if (now) ACCENT else DIM)
+                        h.heart.filled = now
+                        h.heart.color = if (now) TEXT else MUTED
                         pop(h.heart)
                         updateHearts()
                         if (tab == T_FAVS && !now) handler.postDelayed({ rebuild(false) }, 250)
@@ -496,26 +624,27 @@ class MainActivity : AppCompatActivity() {
                 K_PLAYLIST -> {
                     h.boundUri = null
                     h.thumb.show(null)
-                    h.thumb.box.background = rounded(SURFACE, 8)
-                    h.thumb.text.text = "♫"
-                    h.thumb.text.setTextColor(MUTED)
+                    h.thumb.box.background = rounded(SURFACE, 10)
+                    h.thumb.icon.type = Ico.LIST
+                    h.thumb.icon.color = MUTED
                     h.title.text = row.title
-                    h.title.setTextColor(IVORY)
+                    h.title.setTextColor(TEXT)
                     h.title.typeface = REGULAR
                     h.sub.visibility = View.VISIBLE
                     h.sub.text = row.sub
                     h.heart.visibility = View.GONE
                     h.more.visibility = View.VISIBLE
+                    h.more.color = MUTED
                     h.more.setOnClickListener { showPlaylistMenu(row.title) }
                 }
                 else -> {
                     h.boundUri = null
                     h.thumb.show(null)
-                    h.thumb.box.background = rounded(ACCENT, 8)
-                    h.thumb.text.text = "+"
-                    h.thumb.text.setTextColor(BG)
+                    h.thumb.box.background = rounded(TEXT, 10)
+                    h.thumb.icon.type = Ico.PLUS
+                    h.thumb.icon.color = BG
                     h.title.text = row.title
-                    h.title.setTextColor(IVORY)
+                    h.title.setTextColor(TEXT)
                     h.title.typeface = MEDIUM
                     h.sub.visibility = View.GONE
                     h.heart.visibility = View.GONE
@@ -542,13 +671,10 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun makeThumb(radius: Int, ts: Float, lp: ViewGroup.LayoutParams): Thumb {
-        val tv = TextView(this).apply {
-            text = "♪"
-            textSize = ts
-            gravity = Gravity.CENTER
-            setTextColor(MUTED)
-        }
+    private fun makeThumb(radius: Int, iconDp: Int, lp: ViewGroup.LayoutParams): Thumb {
+        val ic = Ico(this, Ico.NOTE)
+        ic.color = MUTED
+        ic.sw = 1.3f
         val iv = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             visibility = View.GONE
@@ -561,17 +687,16 @@ class MainActivity : AppCompatActivity() {
                     o.setRoundRect(0, 0, view.width, view.height, dp(radius).toFloat())
                 }
             }
-            addView(tv, FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            addView(ic, FrameLayout.LayoutParams(dp(iconDp), dp(iconDp), Gravity.CENTER))
             addView(iv, FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             layoutParams = lp
         }
-        return Thumb(box, tv, iv)
+        return Thumb(box, ic, iv)
     }
 
     private fun makeRow(): View {
-        val th = makeThumb(8, 20f, LinearLayout.LayoutParams(dp(52), dp(52)))
+        val th = makeThumb(10, 22, LinearLayout.LayoutParams(dp(52), dp(52)))
         val title = TextView(this).apply {
             textSize = 16f
             isSingleLine = true
@@ -590,19 +715,13 @@ class MainActivity : AppCompatActivity() {
             addView(title)
             addView(sub)
         }
-        val heart = TextView(this).apply {
-            text = "♥"
-            textSize = 20f
-            gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
-        }
-        val more = TextView(this).apply {
-            text = "⋮"
-            textSize = 20f
-            setTextColor(MUTED)
-            gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(dp(36), dp(40))
-        }
+        val heart = Ico(this, Ico.HEART)
+        heart.setPadding(dp(10), dp(10), dp(10), dp(10))
+        heart.layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
+        val more = Ico(this, Ico.MORE)
+        more.color = MUTED
+        more.setPadding(dp(10), dp(10), dp(10), dp(10))
+        more.layoutParams = LinearLayout.LayoutParams(dp(38), dp(42))
         val r = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -622,55 +741,48 @@ class MainActivity : AppCompatActivity() {
 
     private fun chip(label: String, onClick: () -> Unit) = TextView(this).apply {
         text = label
-        setTextColor(IVORY)
+        setTextColor(TEXT)
         textSize = 13f
         typeface = REGULAR
         gravity = Gravity.CENTER
-        setPadding(dp(14), dp(8), dp(14), dp(8))
+        setPadding(dp(16), dp(8), dp(16), dp(8))
         background = rounded(SURFACE, 20)
         setOnClickListener { onClick() }
         pressable(this)
     }
 
-    private fun iconBtn(res: Int, size: Int, onClick: () -> Unit) = ImageButton(this).apply {
-        setImageResource(res)
-        setColorFilter(IVORY)
-        setBackgroundColor(Color.TRANSPARENT)
-        scaleType = ImageView.ScaleType.CENTER_INSIDE
-        setPadding(dp(8), dp(8), dp(8), dp(8))
-        layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
-        setOnClickListener { onClick() }
-        pressable(this)
+    private fun icon(type: Int, size: Int, pad: Int, col: Int, onClick: () -> Unit): Ico {
+        val ic = Ico(this, type)
+        ic.color = col
+        ic.setPadding(dp(pad), dp(pad), dp(pad), dp(pad))
+        ic.layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
+        ic.setOnClickListener { onClick() }
+        pressable(ic)
+        return ic
     }
 
-    private fun smallLabel(label: String, onClick: () -> Unit) = TextView(this).apply {
-        text = label
-        textSize = 12f
-        gravity = Gravity.CENTER
-        setTextColor(MUTED)
-        setPadding(0, dp(8), 0, dp(8))
-        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        setOnClickListener { onClick() }
-        pressable(this)
-    }
-
-    private fun playButton(size: Int, pad: Int) = ImageButton(this).apply {
-        setImageResource(android.R.drawable.ic_media_play)
-        setColorFilter(BG)
-        background = GradientDrawable().apply {
+    private fun circleBtn(glyph: Int, onClick: () -> Unit): Pair<FrameLayout, Ico> {
+        val ic = Ico(this, Ico.PLAY)
+        ic.color = BG
+        val f = FrameLayout(this)
+        f.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
-            setColor(IVORY)
+            setColor(TEXT)
         }
-        scaleType = ImageView.ScaleType.CENTER_INSIDE
-        setPadding(dp(pad), dp(pad), dp(pad), dp(pad))
-        layoutParams = LinearLayout.LayoutParams(dp(size), dp(size)).apply {
-            leftMargin = dp(4); rightMargin = dp(4)
-        }
-        setOnClickListener { svc?.toggle() }
-        pressable(this)
+        f.addView(ic, FrameLayout.LayoutParams(dp(glyph), dp(glyph), Gravity.CENTER))
+        f.setOnClickListener { onClick() }
+        pressable(f)
+        return Pair(f, ic)
     }
 
-    private fun heartTap(v: TextView) {
+    private fun cell(v: View, w: Int, h: Int): FrameLayout {
+        val f = FrameLayout(this)
+        f.layoutParams = LinearLayout.LayoutParams(0, dp(76), 1f)
+        f.addView(v, FrameLayout.LayoutParams(dp(w), dp(h), Gravity.CENTER))
+        return f
+    }
+
+    private fun heartTap(v: Ico) {
         val u = currentUri() ?: return
         val now = !favs.contains(u)
         if (now) favs.add(u) else favs.remove(u)
@@ -683,14 +795,7 @@ class MainActivity : AppCompatActivity() {
     // ---------- Now Playing screen ----------
 
     private fun buildNowPlaying(): LinearLayout {
-        val close = TextView(this).apply {
-            text = "⌄"
-            textSize = 30f
-            setTextColor(IVORY)
-            gravity = Gravity.CENTER
-            setOnClickListener { closeNp() }
-            pressable(this)
-        }
+        val close = icon(Ico.DOWN, 48, 12, TEXT) { closeNp() }
         val head = TextView(this).apply {
             text = "NOW PLAYING"
             setTextColor(MUTED)
@@ -702,23 +807,23 @@ class MainActivity : AppCompatActivity() {
         val topRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(close, LinearLayout.LayoutParams(dp(48), dp(48)))
+            addView(close)
             addView(head, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(View(context), LinearLayout.LayoutParams(dp(48), 1))
         }
 
         val dm = resources.displayMetrics
-        val side = minOf(dm.widthPixels - dp(64), (dm.heightPixels * 0.38f).toInt())
-        npThumb = makeThumb(14, 64f, LinearLayout.LayoutParams(side, side).apply {
-            gravity = Gravity.CENTER_HORIZONTAL
-            topMargin = dp(16)
-        })
+        val side = minOf(dm.widthPixels - dp(72), (dm.heightPixels * 0.40f).toInt())
+        npThumb = makeThumb(16, 56, FrameLayout.LayoutParams(side, side, Gravity.CENTER))
+        npThumb.icon.sw = 1f
         npThumb.box.scaleX = 0.94f
         npThumb.box.scaleY = 0.94f
+        val artArea = FrameLayout(this)
+        artArea.addView(npThumb.box)
 
         npTitle = TextView(this).apply {
             text = "No song selected"
-            setTextColor(IVORY)
+            setTextColor(TEXT)
             textSize = 22f
             typeface = MEDIUM
             isSingleLine = true
@@ -727,7 +832,7 @@ class MainActivity : AppCompatActivity() {
         npSub = TextView(this).apply {
             setTextColor(MUTED)
             textSize = 13f
-            typeface = LIGHT
+            typeface = LIGHT_FONT
             isSingleLine = true
         }
         val titleCol = LinearLayout(this).apply {
@@ -735,13 +840,10 @@ class MainActivity : AppCompatActivity() {
             addView(npTitle)
             addView(npSub)
         }
-        npHeart = TextView(this).apply {
-            text = "♥"
-            textSize = 26f
-            gravity = Gravity.CENTER
-            setTextColor(DIM)
-            setOnClickListener { heartTap(this) }
-        }
+        npHeart = Ico(this, Ico.HEART)
+        npHeart.color = MUTED
+        npHeart.setPadding(dp(12), dp(12), dp(12), dp(12))
+        npHeart.setOnClickListener { heartTap(npHeart) }
         val titleRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -749,20 +851,13 @@ class MainActivity : AppCompatActivity() {
             addView(npHeart, LinearLayout.LayoutParams(dp(48), dp(48)))
         }
 
-        vizView = VizView(this).apply {
-            mode = settings.getInt("vizMode", 0)
-            setOnClickListener {
-                mode = (mode + 1) % 3
-                settings.edit().putInt("vizMode", mode).apply()
-            }
-        }
-
         npNow = TextView(this).apply { text = "0:00"; setTextColor(MUTED); textSize = 11f }
         npTotal = TextView(this).apply { text = "0:00"; setTextColor(MUTED); textSize = 11f }
         npSeek = SeekBar(this).apply {
             max = 1
-            progressTintList = ColorStateList.valueOf(ACCENT)
-            thumbTintList = ColorStateList.valueOf(IVORY)
+            progressTintList = ColorStateList.valueOf(TEXT)
+            progressBackgroundTintList = ColorStateList.valueOf(LINE)
+            thumbTintList = ColorStateList.valueOf(TEXT)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
                     if (fromUser) npNow.text = fmt(p)
@@ -782,41 +877,41 @@ class MainActivity : AppCompatActivity() {
             addView(npTotal)
         }
 
-        npPlay = playButton(64, 16)
-        npShuffle = smallLabel("Shuffle") {
+        val pb = circleBtn(26) { svc?.toggle() }
+        npPlayBtn = pb.first
+        npPlayIco = pb.second
+        npShuffle = icon(Ico.SHUFFLE, 44, 10, MUTED) {
             svc?.let { it.shuffle = !it.shuffle }
             refresh()
         }
-        npRepeat = smallLabel("Repeat") {
+        npRepeat = icon(Ico.REPEAT, 44, 10, MUTED) {
             svc?.let { it.repeat = (it.repeat + 1) % 3 }
             refresh()
         }
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(npShuffle)
-            addView(iconBtn(android.R.drawable.ic_media_previous, 56) { svc?.prev() })
-            addView(npPlay)
-            addView(iconBtn(android.R.drawable.ic_media_next, 56) { svc?.next() })
-            addView(npRepeat)
+            addView(cell(npShuffle, 44, 44))
+            addView(cell(icon(Ico.PREV, 52, 12, TEXT) { svc?.prev() }, 52, 52))
+            addView(cell(npPlayBtn, 68, 68))
+            addView(cell(icon(Ico.NEXT, 52, 12, TEXT) { svc?.next() }, 52, 52))
+            addView(cell(npRepeat, 44, 44))
         }
 
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(28), dp(8), dp(28), dp(16))
+            setPadding(dp(28), dp(8), dp(28), dp(12))
             visibility = View.GONE
             isClickable = true
             addView(topRow)
-            addView(npThumb.box)
+            addView(artArea, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
             addView(titleRow, LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(28) })
-            addView(vizView, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(48)
-            ).apply { topMargin = dp(20) })
+            ).apply { topMargin = dp(8) })
             addView(seekRow, LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(8) })
+            ).apply { topMargin = dp(12) })
             addView(controls, LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(8) })
@@ -831,22 +926,11 @@ class MainActivity : AppCompatActivity() {
         np.animate().translationY(0f).setDuration(450)
             .setInterpolator(DecelerateInterpolator(1.6f)).start()
         updateBack()
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            if (!settings.getBoolean("vizAsked", false)) {
-                settings.edit().putBoolean("vizAsked", true).apply()
-                vizPerm.launch(Manifest.permission.RECORD_AUDIO)
-            } else {
-                vizView.visibility = View.GONE
-            }
-        } else {
-            startViz()
-        }
     }
 
     private fun closeNp() {
         if (!npOpen) return
         npOpen = false
-        stopViz()
         updateBack()
         np.animate().translationY(rootFrame.height.toFloat()).setDuration(340)
             .setInterpolator(DecelerateInterpolator(1.2f))
@@ -857,6 +941,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        applyTheme()
         window.navigationBarColor = BG
         onBackPressedDispatcher.addCallback(this, backCb)
         loadData()
@@ -866,33 +951,34 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(20), dp(16), dp(20), dp(12))
         }
 
+        backIco = icon(Ico.BACK, 40, 8, TEXT) {
+            openList = null
+            rebuild()
+        }
+        backIco.visibility = View.GONE
+
         libTitle = TextView(this).apply {
             text = "Library"
-            setTextColor(IVORY)
+            setTextColor(TEXT)
             textSize = 30f
-            typeface = LIGHT
+            typeface = LIGHT_FONT
             letterSpacing = 0.02f
             isSingleLine = true
             ellipsize = TextUtils.TruncateAt.END
-            setOnClickListener {
-                if (openList != null) {
-                    openList = null
-                    rebuild()
-                }
-            }
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(8), 0, dp(14))
         }
+        header.addView(backIco)
         header.addView(libTitle, LinearLayout.LayoutParams(
             0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         header.addView(chip("Folder") { folderPicker.launch(null) },
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { rightMargin = dp(6) })
-        header.addView(chip("Sleep") { showSleep() })
+            ).apply { rightMargin = dp(4) })
+        header.addView(icon(Ico.MORE, 40, 10, TEXT) { showMenu() })
 
         val tabNames = listOf("Home", "Songs", "Playlists", "Favorites")
         val pillRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -913,11 +999,11 @@ class MainActivity : AppCompatActivity() {
         searchBox = EditText(this).apply {
             hint = "Search songs"
             setHintTextColor(MUTED)
-            setTextColor(IVORY)
+            setTextColor(TEXT)
             textSize = 14f
             inputType = InputType.TYPE_CLASS_TEXT
             isSingleLine = true
-            background = rounded(SURFACE, 10)
+            background = rounded(SURFACE, 12)
             setPadding(dp(16), dp(11), dp(16), dp(11))
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -941,7 +1027,7 @@ class MainActivity : AppCompatActivity() {
         emptyText = TextView(this).apply {
             setTextColor(MUTED)
             textSize = 14f
-            typeface = LIGHT
+            typeface = LIGHT_FONT
             gravity = Gravity.CENTER
             visibility = View.GONE
         }
@@ -953,10 +1039,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         // Mini player bar
-        miniThumb = makeThumb(8, 18f, LinearLayout.LayoutParams(dp(44), dp(44)))
+        miniThumb = makeThumb(10, 20, LinearLayout.LayoutParams(dp(44), dp(44)))
         miniTitle = TextView(this).apply {
             text = "No song selected"
-            setTextColor(IVORY)
+            setTextColor(TEXT)
             textSize = 15f
             typeface = MEDIUM
             isSingleLine = true
@@ -965,14 +1051,16 @@ class MainActivity : AppCompatActivity() {
         miniSub = TextView(this).apply {
             setTextColor(MUTED)
             textSize = 12f
-            typeface = LIGHT
+            typeface = LIGHT_FONT
         }
         val miniCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(miniTitle)
             addView(miniSub)
         }
-        miniPlay = playButton(44, 10)
+        val mp = circleBtn(16) { svc?.toggle() }
+        miniPlayBtn = mp.first
+        miniPlayIco = mp.second
         val miniRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -981,18 +1069,20 @@ class MainActivity : AppCompatActivity() {
             addView(miniCol, LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
             ).apply { leftMargin = dp(12) })
-            addView(iconBtn(android.R.drawable.ic_media_previous, 40) { svc?.prev() })
-            addView(miniPlay)
-            addView(iconBtn(android.R.drawable.ic_media_next, 40) { svc?.next() })
+            addView(icon(Ico.PREV, 40, 11, TEXT) { svc?.prev() })
+            addView(miniPlayBtn, LinearLayout.LayoutParams(dp(40), dp(40)).apply {
+                leftMargin = dp(2); rightMargin = dp(2)
+            })
+            addView(icon(Ico.NEXT, 40, 11, TEXT) { svc?.next() })
         }
         miniProgress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 1
-            progressTintList = ColorStateList.valueOf(ACCENT)
-            progressBackgroundTintList = ColorStateList.valueOf(DIM)
+            progressTintList = ColorStateList.valueOf(TEXT)
+            progressBackgroundTintList = ColorStateList.valueOf(LINE)
         }
         bar = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded(SURFACE, 14)
+            background = rounded(SURFACE, 16)
             visibility = View.GONE
             addView(miniRow)
             addView(miniProgress, LinearLayout.LayoutParams(
@@ -1019,7 +1109,11 @@ class MainActivity : AppCompatActivity() {
         rootFrame.addView(np, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         setContentView(rootFrame)
-        applyAmbient(DEFAULT_TINT)
+        applyAmbient(BG)
+
+        val wc = WindowCompat.getInsetsController(window, window.decorView)
+        wc?.isAppearanceLightStatusBars = light
+        wc?.isAppearanceLightNavigationBars = light
 
         rebuild()
 
@@ -1040,12 +1134,10 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         handler.post(ticker)
-        if (npOpen) startViz()
     }
 
     override fun onPause() {
         handler.removeCallbacks(ticker)
-        stopViz()
         super.onPause()
     }
 
@@ -1255,7 +1347,9 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        libTitle.text = if (tab == T_LISTS && ol != null) "‹  " + ol else "Library"
+        val inList = tab == T_LISTS && ol != null
+        libTitle.text = if (inList) ol else "Library"
+        backIco.visibility = if (inList) View.VISIBLE else View.GONE
         if (animate) {
             libTitle.alpha = 0f
             libTitle.animate().alpha(1f).setDuration(280).start()
@@ -1288,8 +1382,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun updatePills() {
         for (i in pills.indices) {
-            pills[i].background = rounded(if (i == tab) IVORY else SURFACE, 20)
-            pills[i].setTextColor(if (i == tab) BG else IVORY)
+            pills[i].background = rounded(if (i == tab) TEXT else SURFACE, 20)
+            pills[i].setTextColor(if (i == tab) BG else TEXT)
             pills[i].typeface = if (i == tab) MEDIUM else REGULAR
         }
     }
@@ -1340,7 +1434,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateHearts() {
         val u = currentUri()
-        npHeart.setTextColor(if (u != null && favs.contains(u)) ACCENT else DIM)
+        val liked = u != null && favs.contains(u)
+        npHeart.filled = liked
+        npHeart.color = if (liked) TEXT else MUTED
     }
 
     private fun applyArt(b: Bitmap?) {
@@ -1359,7 +1455,7 @@ class MainActivity : AppCompatActivity() {
         if (cu == null) {
             miniThumb.show(null)
             npThumb.show(null)
-            setAmbient(DEFAULT_TINT)
+            setAmbient(BG)
             return
         }
         val cached = Art.get(cu)
@@ -1368,7 +1464,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             miniThumb.show(null)
             npThumb.show(null)
-            setAmbient(DEFAULT_TINT)
+            setAmbient(BG)
             Art.load(this, cu) { b -> if (cu == shownUri && b != null) applyArt(b) }
         }
     }
@@ -1409,12 +1505,11 @@ class MainActivity : AppCompatActivity() {
 
         val playing = s?.isPlaying == true
         miniSub.text = if (idx < 0) "" else if (playing) "Playing" else "Paused"
-        val icon = if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
-        miniPlay.setImageResource(icon)
-        npPlay.setImageResource(icon)
+        miniPlayIco.type = if (playing) Ico.PAUSE else Ico.PLAY
+        npPlayIco.type = if (playing) Ico.PAUSE else Ico.PLAY
         if (lastPlaying != null && lastPlaying != playing) {
-            pop(miniPlay)
-            pop(npPlay)
+            pop(miniPlayBtn)
+            pop(npPlayBtn)
         }
         if (lastPlaying != playing) {
             val target = if (playing) 1f else 0.94f
@@ -1423,24 +1518,39 @@ class MainActivity : AppCompatActivity() {
         }
         lastPlaying = playing
 
-        npShuffle.setTextColor(if (s?.shuffle == true) ACCENT else MUTED)
+        val sh = s?.shuffle == true
+        npShuffle.color = if (sh) TEXT else MUTED
+        npShuffle.dot = sh
         val r = s?.repeat ?: 0
-        npRepeat.text = when (r) { 1 -> "Repeat all"; 2 -> "Repeat 1"; else -> "Repeat" }
-        npRepeat.setTextColor(if (r != 0) ACCENT else MUTED)
+        npRepeat.color = if (r != 0) TEXT else MUTED
+        npRepeat.dot = r != 0
+        npRepeat.one = r == 2
 
         updateHearts()
         adapter.notifyDataSetChanged()
-
-        val sid = s?.sessionId ?: 0
-        if (npOpen && sid != 0 && sid != vizSession) startViz()
     }
 
     // ---------- dialogs ----------
 
+    private fun showMenu() {
+        val items = arrayOf(
+            "Sleep timer",
+            if (light) "Switch to dark theme" else "Switch to light theme"
+        )
+        dlg().setItems(items) { _, which ->
+            if (which == 0) {
+                showSleep()
+            } else {
+                settings.edit().putBoolean("light", !light).apply()
+                recreate()
+            }
+        }.show()
+    }
+
     private fun showSongMenu(r: Row) {
         val ol = openList
         if (tab == T_LISTS && ol != null) {
-            AlertDialog.Builder(this)
+            dlg()
                 .setTitle(r.title)
                 .setItems(arrayOf("Remove from playlist")) { _, _ ->
                     playlists[ol]?.remove(r.uri)
@@ -1449,7 +1559,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 .show()
         } else {
-            AlertDialog.Builder(this)
+            dlg()
                 .setTitle(r.title)
                 .setItems(arrayOf("Add to playlist")) { _, _ -> chooseAdd(r.uri) }
                 .show()
@@ -1458,8 +1568,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun chooseAdd(uri: String) {
         val names = playlists.keys.toList()
-        val items = (names + "+ New playlist").toTypedArray()
-        AlertDialog.Builder(this)
+        val items = (names + "New playlist").toTypedArray()
+        dlg()
             .setTitle("Add to playlist")
             .setItems(items) { _, which ->
                 if (which == names.size) {
@@ -1482,7 +1592,7 @@ class MainActivity : AppCompatActivity() {
             hint = "Playlist name"
             isSingleLine = true
         }
-        AlertDialog.Builder(this)
+        dlg()
             .setTitle("New playlist")
             .setView(input)
             .setPositiveButton("Create") { _, _ ->
@@ -1511,7 +1621,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val checked = BooleanArray(songs.size) { cur.contains(songs[it].uri) }
-        AlertDialog.Builder(this)
+        dlg()
             .setTitle("Add songs")
             .setMultiChoiceItems(
                 songs.map { it.name }.toTypedArray(), checked
@@ -1534,7 +1644,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showPlaylistMenu(name: String) {
-        AlertDialog.Builder(this)
+        dlg()
             .setTitle(name)
             .setItems(arrayOf("Play", "Delete")) { _, which ->
                 if (which == 0) {
@@ -1558,7 +1668,7 @@ class MainActivity : AppCompatActivity() {
         val s = svc ?: return
         val labels = arrayOf("Off", "15 minutes", "30 minutes", "60 minutes")
         val mins = intArrayOf(0, 15, 30, 60)
-        AlertDialog.Builder(this)
+        dlg()
             .setTitle("Sleep timer")
             .setItems(labels) { _, which ->
                 s.setSleep(mins[which])
@@ -1573,7 +1683,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        stopViz()
         ambAnim?.cancel()
         svc?.onChange = null
         unbindService(conn)
